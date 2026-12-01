@@ -1,10 +1,13 @@
 /**
  * 会员全场折扣（可配置，默认 9 折）
  * 会员判定：有过成功充值；与立减券互斥，不可同单叠加
+ * 自定义金额（称重）：会员固定 98 折，不跟全场 9 折
  */
 const { shopParts, shopStamp, round2 } = require('./promo');
 
 const PAID_STATUSES = new Set(['paid', 'making', 'ready', 'done']);
+/** 自定义金额会员实付系数：98 折 */
+const BULK_MEMBER_FACTOR = 0.98;
 
 function monthRange(now = Date.now()) {
   const p = shopParts(now);
@@ -164,7 +167,8 @@ function getLoyaltyState(db, { userId, openid, now = Date.now(), includeCurrent 
       isMember: true,
       memberDiscount: true,
       rules: [
-        `全场 ${factorToZhe(factor)}：果切、果汁、零食与自定义称重都能用`,
+        `全场 ${factorToZhe(factor)}：果切、果汁、零食可用`,
+        '自定义称重（自助金额）会员 98 折',
         '周周线上活动免费参与，弹框领券、主题活动不错过',
         '充值有礼，余额可整单付款，结账更省心',
         '立减券与会员折同单任选其一，自动取更省的一方',
@@ -184,7 +188,7 @@ function getLoyaltyState(db, { userId, openid, now = Date.now(), includeCurrent 
     nextHint: cfg.enabled
       ? member
         ? ''
-        : `充值成为会员：全场${factorToZhe(cfg.factor)} · 周周活动免费参与`
+        : `充值成为会员：全场${factorToZhe(cfg.factor)} · 称重98折 · 周周活动免费参与`
       : '',
     enabled: !!cfg.enabled,
     isMember: member,
@@ -192,11 +196,27 @@ function getLoyaltyState(db, { userId, openid, now = Date.now(), includeCurrent 
     rules: cfg.enabled
       ? [
           `充值即享全场 ${factorToZhe(cfg.factor)}，果切果汁零食通吃`,
+          '自定义称重（自助金额）会员 98 折',
           '周周线上活动免费参与，天天弹框领券不错过',
-          '充值有礼，余额可整单付款；自定义称重同样享会员价',
+          '充值有礼，余额可整单付款',
           '立减券与会员折同单任选其一，系统自动算更省',
         ]
       : [],
+  };
+}
+
+/** 自定义金额结账：会员固定 98 折（不跟全场折数） */
+function loyaltyForBulk(loyalty) {
+  if (!loyalty || !loyalty.memberDiscount) return loyalty || { rate: 0, factor: 1, label: '' };
+  const factor = BULK_MEMBER_FACTOR;
+  const rate = round2(1 - factor);
+  const label = '会员98折';
+  return {
+    ...loyalty,
+    factor: round2(factor),
+    rate,
+    label,
+    shortLabel: label,
   };
 }
 
@@ -274,12 +294,14 @@ module.exports = {
   countMonthPaidOrders,
   loyaltyFromCount,
   getLoyaltyState,
+  loyaltyForBulk,
   applyLoyaltyAndCoupon,
   ensureMemberDiscount,
   getMemberDiscountPublic,
   updateMemberDiscount,
   isRechargeMember,
   factorToZhe,
+  BULK_MEMBER_FACTOR,
   PAID_STATUSES,
   /** @deprecated 旧开关，现由 settings.memberDiscount.enabled 控制 */
   LOYALTY_ENABLED: true,

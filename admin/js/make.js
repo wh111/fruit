@@ -173,6 +173,14 @@ function isFruitBowl(order) {
   return /水果捞|捞$/.test(String(order.productName || ''));
 }
 
+function escapeHtml(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function orderItemsHtml(o) {
   const items = Array.isArray(o.items) && o.items.length ? o.items : null;
   if (items) {
@@ -189,11 +197,11 @@ function orderItemsHtml(o) {
         ]
           .filter(Boolean)
           .join(' · ');
-        return `<div>${it.productName} · ${it.specName}×${it.quantity}${tip ? ` · ${tip}` : ''}</div>`;
+        return `<div>${escapeHtml(it.productName)} · ${escapeHtml(it.specName)}×${escapeHtml(it.quantity)}${tip ? ` · ${escapeHtml(tip)}` : ''}</div>`;
       })
       .join('');
   }
-  return `<div>${o.productName} · ${o.specName}</div>`;
+  return `<div>${escapeHtml(o.productName)} · ${escapeHtml(o.specName)}</div>`;
 }
 
 function selectedFruitBowlOrders() {
@@ -288,12 +296,15 @@ async function refreshList() {
             ? `<div class="muted">代餐 ${sideMeal.replace(/^小食套餐·/, '')}</div>`
             : '';
           const bowlTag = isFruitBowl(o) ? ' · 含水果捞' : '';
+          const remark = String(o.remark || '').trim();
+          const remarkTag = remark ? `<div class="remark">备注 ${escapeHtml(remark)}</div>` : '';
           return `<label class="card">
             ${checkable ? `<input type="checkbox" class="order-check" value="${o.id}" data-code="${o.pickupCode || ''}" data-bowl="${isFruitBowl(o) ? '1' : '0'}" ${o.status === 'making' ? 'checked' : ''}/>` : '<span style="width:20px"></span>'}
             <div class="code">${o.pickupCode || '--'}</div>
             <div class="meta">
               ${orderItemsHtml(o)}
               ${sideTag}
+              ${remarkTag}
               <div class="tag ${o.status}">${STATUS[o.status] || o.status}${o.videoUrl ? ' · 已有视频' : ''}${bowlTag}</div>
               <div class="muted">${o.fulfillmentType === 'reserve' ? `预约 ${o.pickupAtText || ''}` : '现取'}${
                 o.deliveryPoint && o.deliveryPoint !== 'shop' ? ` · ${o.deliveryPointName}` : ' · 到店'

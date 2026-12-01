@@ -34,6 +34,7 @@ function buildTicket(body) {
     title: cleanText(ticket.title, 40) || '',
     fruits,
     toppingLine: cleanText(ticket.toppingLine, 60),
+    remarkLine: cleanText(ticket.remarkLine, 80),
     qty,
     time: cleanText(ticket.time, 40),
   };

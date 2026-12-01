@@ -364,6 +364,11 @@
     return name || spec || '水果捞';
   }
 
+  function orderRemarkLine(order) {
+    const remark = String((order && order.remark) || '').trim();
+    return remark ? `备注 ${remark}` : '';
+  }
+
   function buildReceiptTicket(order, shopName, item) {
     const picks = kitchenPicks(order, item);
     return {
@@ -372,6 +377,7 @@
       title: itemTitle(item),
       fruits: picks.fruits,
       toppingLine: picks.tops.length ? `小料 ${picks.tops.join('、')}` : '',
+      remarkLine: orderRemarkLine(order),
       qty: Number(item.quantity) || 1,
       time: formatPickup(order),
     };
@@ -463,9 +469,11 @@
       const H = settings.height || 30;
       const qrText = String(order.qrPayload || order.orderNo || order.id);
       const picks = kitchenPicks(order);
+      const remark = orderRemarkLine(order);
       const title = `${order.productName || ''} · ${order.specName || ''}`.trim();
       const sub = [
         picks.picksLine,
+        remark,
         Number(order.quantity) > 1 ? `×${order.quantity}` : '',
         tpl.showPrice ? `¥${order.amount ?? ''}` : '',
       ]
@@ -569,7 +577,7 @@
           });
           y += 4.5;
         }
-        const pickText = picks.picksLine || sub;
+        const pickText = [picks.picksLine, remark].filter(Boolean).join(' · ') || sub;
         if (pickText && y < contentBottom - 1) {
           api.drawText({
             text: pickText,
@@ -613,7 +621,10 @@
         if (order.fridayGift && order.fridayGift.name) notes.push(`赠${order.fridayGift.name}`);
         if (order.canProcess) notes.push('可加工');
         if (notes.length) ticket.fruits = (ticket.fruits || []).concat(notes);
+        // 多件小票只在第一张打备注，避免重复
         first = false;
+      } else {
+        ticket.remarkLine = '';
       }
       await sendReceipt(ticket);
     }

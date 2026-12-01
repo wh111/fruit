@@ -54,8 +54,8 @@ function bestCouponSave(coupons, { productId, category, originAmount }) {
     const ids = c.allowedProductIds || [];
     const pack = String(c.pack || '');
     const isPromoPack = pack === 'cane_promo' || pack === 'fruit_retail_off';
-    // 活动券满额需另购其他商品：单品页本身是优惠商品时，不按「3.8/3.88」展示
-    if (isPromoPack && threshold > 0) {
+    // 活动券需另购其他商品满额：单品页本身是优惠商品时，不按「3.8/3.88」展示
+    if (isPromoPack) {
       if (ids.length && ids.map(String).includes(String(productId))) continue;
       if (c.matchCategory) {
         const cat = String(category || '');

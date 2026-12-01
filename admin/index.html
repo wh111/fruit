@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#1f2a1f" />
   <title>四季果先 · 门店管理</title>
-  <link rel="stylesheet" href="/admin/css/admin.css?v=20261124phone" />
+  <link rel="stylesheet" href="/admin/css/admin.css?v=20261201menu" />
 </head>
 <body>
   <div id="app">
@@ -28,13 +28,15 @@
 
     <!-- 主界面 -->
     <section id="mainView" class="main-view hidden">
-      <aside class="sider">
+      <div id="siderMask" class="sider-mask" hidden aria-hidden="true"></div>
+      <aside class="sider" id="sider">
         <div class="brand">
           <img src="/assets/logo.png" alt="" />
           <div>
             <strong>四季果先</strong>
             <span>SEASONAL FRUIT</span>
           </div>
+          <button type="button" id="closeSiderBtn" class="sider-close mobile-only" aria-label="关闭菜单">×</button>
         </div>
         <nav class="side-nav">
           <button type="button" data-tab="dashboard" class="nav active">今日概览</button>
@@ -49,6 +51,7 @@
           <button type="button" data-tab="weekly" class="nav">本周活动</button>
           <button type="button" data-tab="lottery" class="nav">开业抽奖</button>
           <button type="button" data-tab="wallet" class="nav">储值</button>
+          <button type="button" data-tab="recharges" class="nav">充值记录</button>
           <button type="button" data-tab="reports" class="nav">报表</button>
           <button type="button" data-tab="purchases" class="nav">进货</button>
           <button type="button" data-tab="verify" class="nav">查单</button>
@@ -59,7 +62,10 @@
 
       <main class="content">
         <header class="topbar">
-          <h2 id="pageTitle">今日概览</h2>
+          <div class="topbar-title-row">
+            <button type="button" id="openSiderBtn" class="btn menu-btn mobile-only" aria-label="全部菜单">菜单</button>
+            <h2 id="pageTitle">今日概览</h2>
+          </div>
           <div class="top-actions">
             <label class="switch">
               <input type="checkbox" id="autoPrint" />
@@ -142,6 +148,7 @@
           <div class="product-cat-tabs" id="productCatTabs" role="tablist" aria-label="商品分类">
             <button type="button" class="cat-tab on" data-cat="">全部</button>
             <button type="button" class="cat-tab" data-cat="酸奶捞">酸奶捞</button>
+            <button type="button" class="cat-tab" data-cat="干噎酸奶">干噎酸奶</button>
             <button type="button" class="cat-tab" data-cat="网红小吃">网红小吃</button>
             <button type="button" class="cat-tab" data-cat="新鲜现剥">新鲜现剥</button>
             <button type="button" class="cat-tab" data-cat="果切系列">果切系列</button>
@@ -506,6 +513,31 @@
           </div>
         </div>
 
+        <div id="tab-recharges" class="tab hidden">
+          <div class="stats" id="rechargeStats"></div>
+          <div id="rechargeListView" class="panel">
+            <h3>充值会员概览</h3>
+            <p class="muted">按会员汇总充值；点「明细」查看该会员充值与余额消费记录。</p>
+            <div class="toolbar" style="flex-wrap:wrap;gap:8px;align-items:center">
+              <input id="rechargeSearch" placeholder="搜手机 / 昵称" style="min-width:200px" />
+              <button type="button" class="btn" id="searchRechargesBtn">搜索</button>
+              <button type="button" class="btn" id="reloadRechargesBtn">刷新</button>
+            </div>
+            <div id="rechargeTable" class="table-wrap" style="margin-top:12px"></div>
+          </div>
+          <div id="rechargeDetailView" class="panel hidden" style="margin-top:14px">
+            <div class="toolbar" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+              <button type="button" class="btn" id="rechargeBackBtn">← 返回概览</button>
+              <h3 id="rechargeDetailTitle" style="margin:0;flex:1">会员明细</h3>
+            </div>
+            <div class="stats" id="rechargeDetailStats"></div>
+            <h4 style="margin:16px 0 8px">充值记录</h4>
+            <div id="rechargeDetailCredits" class="table-wrap"></div>
+            <h4 style="margin:16px 0 8px">余额消费记录</h4>
+            <div id="rechargeDetailSpends" class="table-wrap"></div>
+          </div>
+        </div>
+
         <div id="tab-reports" class="tab hidden">
           <div class="panel">
             <h3>销售报表</h3>
@@ -737,8 +769,8 @@
         <button type="button" data-tab="orders" class="nav"><span class="ico">单</span><span>订单</span></button>
         <button type="button" data-tab="verify" class="nav"><span class="ico">查</span><span>查单</span></button>
         <button type="button" data-tab="products" class="nav"><span class="ico">品</span><span>商品</span></button>
-        <button type="button" data-tab="sidemeal" class="nav"><span class="ico">食</span><span>小食</span></button>
-        <button type="button" data-tab="delivery" class="nav"><span class="ico">配</span><span>配送</span></button>
+        <button type="button" data-tab="weekly" class="nav"><span class="ico">周</span><span>活动</span></button>
+        <button type="button" id="moreMenuBtn" class="nav" aria-label="全部菜单"><span class="ico">···</span><span>更多</span></button>
       </nav>
     </section>
   </div>
@@ -777,6 +809,7 @@
       <label>类型</label>
       <select id="p_category" required>
         <option value="酸奶捞">酸奶捞</option>
+        <option value="干噎酸奶">干噎酸奶</option>
         <option value="网红小吃">网红小吃</option>
         <option value="新鲜现剥">新鲜现剥</option>
         <option value="果切系列">果切系列</option>
@@ -817,7 +850,7 @@
 
   <script src="/admin/js/dtpweb.umd.js"></script>
   <script src="/admin/js/detong-print.js?v=20261114mix2"></script>
-  <script src="/admin/js/admin.js?v=20261124phone"></script>
+  <script src="/admin/js/admin.js?v=20261201menu"></script>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       if (window.DetongPrint) DetongPrint.init();

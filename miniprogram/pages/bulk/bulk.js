@@ -92,11 +92,11 @@ Page({
     }
   },
 
+  // 与服务端一致：自定义金额会员 98 折（最终以 /api/orders/bulk 为准）
   payAmount(amount, member) {
     if (amount == null) return null;
     if (!member) return amount;
-    const save = Math.round(amount * 10) / 100;
-    const pay = Math.round((amount - save) * 100) / 100;
+    const pay = Math.round(amount * 0.98 * 100) / 100;
     return pay < 0.01 ? 0.01 : pay;
   },
 

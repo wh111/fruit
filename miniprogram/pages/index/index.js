@@ -88,7 +88,8 @@ Page({
     memberCardTitle: '会员专属权益',
     memberCardSub: '充值开通，点单更省、活动不错过',
     memberPerks: [
-      '全场 9 折：果切、果汁、零食与自定义称重都能用',
+      '全场 9 折：果切、果汁、零食可用',
+      '自定义称重（自助金额）会员 98 折',
       '周周线上活动免费参与，弹框领券不错过',
       '充值有礼，余额可整单付款',
     ],
@@ -280,7 +281,7 @@ Page({
           weighed: p.category === '称重水果',
         };
       });
-      const catOrder = ['酸奶捞', '网红小吃', '新鲜现剥', '果切系列', '免洗什锦', '水果捞', '热果奶', '经典热饮', '鲜榨果汁'];
+      const catOrder = ['酸奶捞', '干噎酸奶', '网红小吃', '新鲜现剥', '果切系列', '免洗什锦', '水果捞', '热果奶', '经典热饮', '鲜榨果汁'];
       const seen = new Set();
       const ordered = catOrder.filter((c) => {
         if (!products.some((p) => p.category === c)) return false;
@@ -310,7 +311,8 @@ Page({
         loyalty.rules && loyalty.rules.length
           ? loyalty.rules
           : [
-              `全场 ${zheLabel}：果切、果汁、零食与自定义称重都能用`,
+              `全场 ${zheLabel}：果切、果汁、零食可用`,
+              '自定义称重（自助金额）会员 98 折',
               '周周线上活动免费参与，弹框领券不错过',
               '充值有礼，余额可整单付款',
               '立减券与会员折同单任选其一，自动取更省',

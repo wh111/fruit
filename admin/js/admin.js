@@ -34,12 +34,37 @@ function showMain(show) {
   $('#mainView').classList.toggle('hidden', !show);
 }
 
+const MOBILE_PRIMARY_TABS = new Set(['dashboard', 'orders', 'verify', 'products', 'weekly']);
+
+function setSiderOpen(open) {
+  const main = $('#mainView');
+  const mask = $('#siderMask');
+  if (!main) return;
+  main.classList.toggle('sider-open', !!open);
+  if (mask) {
+    if (open) mask.removeAttribute('hidden');
+    else mask.setAttribute('hidden', '');
+    mask.setAttribute('aria-hidden', open ? 'false' : 'true');
+  }
+  document.body.style.overflow = open ? 'hidden' : '';
+}
+
+function closeSider() {
+  setSiderOpen(false);
+}
+
+function openSider() {
+  setSiderOpen(true);
+}
+
 function switchTab(tab) {
   state.tab = tab;
   $$('.side-nav .nav, .bottom-nav .nav').forEach((b) => {
     if (!b.dataset.tab) return;
     b.classList.toggle('active', b.dataset.tab === tab);
   });
+  const moreBtn = $('#moreMenuBtn');
+  if (moreBtn) moreBtn.classList.toggle('active', !MOBILE_PRIMARY_TABS.has(tab));
   $$('.tab').forEach((el) => el.classList.add('hidden'));
   const pane = $(`#tab-${tab}`);
   if (pane) pane.classList.remove('hidden');
@@ -56,12 +81,14 @@ function switchTab(tab) {
     weekly: '本周活动',
     lottery: '开业抽奖',
     wallet: '储值档位',
+    recharges: '充值记录',
     reports: '销售报表',
     purchases: '进货台账',
     verify: '查取餐码',
     hardware: '打印 / 标签',
   };
   $('#pageTitle').textContent = titles[tab] || '';
+  closeSider();
   window.scrollTo(0, 0);
   refresh();
 }
@@ -109,6 +136,16 @@ function kitchenPicks(o, it) {
   return { fruits, tops };
 }
 
+function orderRemarkText(o) {
+  return String(o?.remark || '').trim();
+}
+
+function orderRemarkHtml(o) {
+  const remark = orderRemarkText(o);
+  if (!remark) return '';
+  return `<div class="order-remark">备注 ${escapeHtml(remark)}</div>`;
+}
+
 function orderGoodsHtml(o) {
   const items = Array.isArray(o.items) && o.items.length ? o.items : null;
   const block = (title, picks) => {
@@ -118,12 +155,12 @@ function orderGoodsHtml(o) {
     const tip = picks.tops.length ? `<div class="order-toppings">小料 ${picks.tops.join('、')}</div>` : '';
     return `<div class="order-title">${title}</div>${fruitTip}${tip}`;
   };
-  if (items) {
-    return items
-      .map((it) => block(`${it.productName} · ${it.specName} ×${it.quantity}`, kitchenPicks(o, it)))
-      .join('');
-  }
-  return block(`${o.productName} · ${o.specName} ×${o.quantity}`, kitchenPicks(o));
+  const goods = items
+    ? items
+        .map((it) => block(`${it.productName} · ${it.specName} ×${it.quantity}`, kitchenPicks(o, it)))
+        .join('')
+    : block(`${o.productName} · ${o.specName} ×${o.quantity}`, kitchenPicks(o));
+  return goods + orderRemarkHtml(o);
 }
 
 function escapeHtml(s) {
@@ -459,7 +496,7 @@ function setCoverPreview(url) {
   });
 }
 
-const PRODUCT_CATS = ['酸奶捞', '网红小吃', '新鲜现剥', '果切系列', '免洗什锦', '水果捞', '热果奶', '经典热饮', '鲜榨果汁'];
+const PRODUCT_CATS = ['酸奶捞', '干噎酸奶', '网红小吃', '新鲜现剥', '果切系列', '免洗什锦', '水果捞', '热果奶', '经典热饮', '鲜榨果汁'];
 
 function currentProductCat() {
   return state.productCat || '';
@@ -2225,6 +2262,130 @@ async function loadWallet() {
   renderWalletTiers();
 }
 
+function showRechargeList() {
+  state.rechargeUserId = '';
+  $('#rechargeListView')?.classList.remove('hidden');
+  $('#rechargeDetailView')?.classList.add('hidden');
+}
+
+function showRechargeDetail() {
+  $('#rechargeListView')?.classList.add('hidden');
+  $('#rechargeDetailView')?.classList.remove('hidden');
+}
+
+async function loadRecharges() {
+  showRechargeList();
+  const q = ($('#rechargeSearch')?.value || '').trim();
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  let data;
+  try {
+    data = await api(`/api/admin/recharges?${params}`);
+  } catch (e) {
+    if ($('#rechargeTable')) {
+      $('#rechargeTable').innerHTML = `<p class="muted">加载失败：${escapeHtml(e.message || '请求失败')}</p>`;
+    }
+    throw e;
+  }
+  const list = data.list || [];
+  state.rechargeMembers = list;
+  const S = data.summary || {};
+  if ($('#rechargeStats')) {
+    $('#rechargeStats').innerHTML = `
+      <div class="stat"><div class="label">充值会员</div><div class="value">${S.memberCount || 0}</div></div>
+      <div class="stat"><div class="label">充值笔数</div><div class="value">${S.rechargeCount || 0}</div></div>
+      <div class="stat"><div class="label">实付合计</div><div class="value">¥${Number(S.payTotal || 0).toFixed(0)}</div></div>
+      <div class="stat"><div class="label">到账合计</div><div class="value">¥${Number(S.creditTotal || 0).toFixed(0)}</div></div>
+      <div class="stat"><div class="label">赠金合计</div><div class="value">¥${Number(S.bonusTotal || 0).toFixed(0)}</div></div>
+      <div class="stat"><div class="label">余额消费合计</div><div class="value">¥${Number(S.spendTotal || 0).toFixed(0)}</div></div>`;
+  }
+  const rows = list
+    .map((r) => {
+      const who = r.phone
+        ? `${r.nickName ? `${escapeHtml(r.nickName)} · ` : ''}<a class="phone-link" href="tel:${escapeAttr(r.phone)}">${escapeHtml(r.phone)}</a>`
+        : escapeHtml(r.nickName || r.userId || '-');
+      return `<tr>
+        <td>${who}</td>
+        <td>¥${Number(r.balance || 0).toFixed(2)}</td>
+        <td>${r.rechargeCount || 0}</td>
+        <td>¥${Number(r.payTotal || 0).toFixed(2)}</td>
+        <td>¥${Number(r.creditTotal || 0).toFixed(2)}</td>
+        <td>${r.spendCount || 0}</td>
+        <td>¥${Number(r.spendTotal || 0).toFixed(2)}</td>
+        <td>${fmtTime(r.lastRechargeAt)}</td>
+        <td><button type="button" class="btn sm primary recharge-detail-btn" data-id="${escapeAttr(r.userId)}">明细</button></td>
+      </tr>`;
+    })
+    .join('');
+  $('#rechargeTable').innerHTML = `
+    <table class="table">
+      <thead><tr>
+        <th>会员</th><th>当前余额</th><th>充值笔数</th><th>实付合计</th><th>到账合计</th><th>消费笔数</th><th>消费合计</th><th>最近充值</th><th></th>
+      </tr></thead>
+      <tbody>${rows || '<tr><td colspan="9" class="muted">暂无充值会员</td></tr>'}</tbody>
+    </table>`;
+}
+
+async function openRechargeMemberDetail(userId) {
+  if (!userId) return;
+  state.rechargeUserId = userId;
+  showRechargeDetail();
+  const data = await api(`/api/admin/recharges?userId=${encodeURIComponent(userId)}`);
+  const u = data.user || {};
+  const S = data.summary || {};
+  const titleWho = u.phone
+    ? `${u.nickName ? `${u.nickName} · ` : ''}${u.phone}`
+    : u.nickName || userId;
+  if ($('#rechargeDetailTitle')) {
+    $('#rechargeDetailTitle').textContent = `${titleWho} · 余额 ¥${Number(u.balance || 0).toFixed(2)}`;
+  }
+  if ($('#rechargeDetailStats')) {
+    $('#rechargeDetailStats').innerHTML = `
+      <div class="stat"><div class="label">充值笔数</div><div class="value">${S.rechargeCount || 0}</div></div>
+      <div class="stat"><div class="label">实付合计</div><div class="value">¥${Number(S.payTotal || 0).toFixed(0)}</div></div>
+      <div class="stat"><div class="label">到账合计</div><div class="value">¥${Number(S.creditTotal || 0).toFixed(0)}</div></div>
+      <div class="stat"><div class="label">赠金合计</div><div class="value">¥${Number(S.bonusTotal || 0).toFixed(0)}</div></div>
+      <div class="stat"><div class="label">消费笔数</div><div class="value">${S.spendCount || 0}</div></div>
+      <div class="stat"><div class="label">消费合计</div><div class="value">¥${Number(S.spendTotal || 0).toFixed(0)}</div></div>`;
+  }
+  const creditRows = (data.recharges || [])
+    .map((r) => {
+      const ch = r.source === 'admin_adjust' || r.payMode === 'admin' ? '店主指定' : r.payMode === 'wechat' ? '微信' : r.payMode || '-';
+      return `<tr>
+        <td>${fmtTime(r.paidAt)}</td>
+        <td>${escapeHtml(r.title || '-')}</td>
+        <td>¥${Number(r.payAmount || 0).toFixed(2)}</td>
+        <td>¥${Number(r.bonus || 0).toFixed(2)}</td>
+        <td style="color:#1e7e34">+¥${Number(r.creditAmount || 0).toFixed(2)}</td>
+        <td>${escapeHtml(ch)}</td>
+        <td class="muted" style="font-size:12px">${escapeHtml(r.orderNo || '')}</td>
+      </tr>`;
+    })
+    .join('');
+  $('#rechargeDetailCredits').innerHTML = `
+    <table class="table">
+      <thead><tr><th>时间</th><th>档位/说明</th><th>实付</th><th>赠金</th><th>到账</th><th>渠道</th><th>单号</th></tr></thead>
+      <tbody>${creditRows || '<tr><td colspan="7" class="muted">无充值记录</td></tr>'}</tbody>
+    </table>`;
+  const spendRows = (data.spends || [])
+    .map(
+      (r) => `<tr>
+        <td>${fmtTime(r.paidAt)}</td>
+        <td>${escapeHtml(r.title || '余额消费')}</td>
+        <td style="color:#c0392b">-¥${Number(r.spendAmount || 0).toFixed(2)}</td>
+        <td>${r.balanceAfter != null ? `¥${Number(r.balanceAfter).toFixed(2)}` : '-'}</td>
+        <td>${escapeHtml(r.pickupCode || '')}</td>
+        <td class="muted" style="font-size:12px">${escapeHtml(r.orderNo || '')}</td>
+      </tr>`
+    )
+    .join('');
+  $('#rechargeDetailSpends').innerHTML = `
+    <table class="table">
+      <thead><tr><th>时间</th><th>说明</th><th>消费</th><th>扣后余额</th><th>取餐号</th><th>订单号</th></tr></thead>
+      <tbody>${spendRows || '<tr><td colspan="6" class="muted">暂无余额消费</td></tr>'}</tbody>
+    </table>`;
+}
+
 function renderWalletTiers() {
   const tiers = state.walletTiers || [];
   const rows = tiers
@@ -2611,6 +2772,7 @@ async function refresh() {
     if (state.tab === 'weekly') await loadWeeklyActivities();
     if (state.tab === 'lottery') await loadLottery();
     if (state.tab === 'wallet') await loadWallet();
+    if (state.tab === 'recharges') await loadRecharges();
     if (state.tab === 'reports') await loadSalesReport();
     if (state.tab === 'purchases') await loadPurchases();
     if (state.tab === 'hardware' && window.DetongPrint?.loadRetailMixLabels) {
@@ -2757,6 +2919,20 @@ $('#saveLotteryBtn')?.addEventListener('click', saveLottery);
 $('#reloadLotteryBtn')?.addEventListener('click', () => loadLottery().catch((e) => toast(e.message)));
 $('#saveWalletBtn')?.addEventListener('click', saveWallet);
 $('#reloadWalletBtn')?.addEventListener('click', () => loadWallet().catch((e) => toast(e.message)));
+$('#reloadRechargesBtn')?.addEventListener('click', () => loadRecharges().catch((e) => toast(e.message)));
+$('#searchRechargesBtn')?.addEventListener('click', () => loadRecharges().catch((e) => toast(e.message)));
+$('#rechargeBackBtn')?.addEventListener('click', () => loadRecharges().catch((e) => toast(e.message)));
+$('#rechargeTable')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('.recharge-detail-btn');
+  if (!btn) return;
+  openRechargeMemberDetail(btn.dataset.id).catch((err) => toast(err.message || '加载明细失败'));
+});
+$('#rechargeSearch')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    loadRecharges().catch((err) => toast(err.message));
+  }
+});
 $('#addWalletTierBtn')?.addEventListener('click', () => {
   if (!state.walletTiers) state.walletTiers = [];
   state.walletTiers.push({
@@ -2988,6 +3164,22 @@ $$('.side-nav [data-tab], .bottom-nav [data-tab], #openHardwareBtn').forEach((b)
     if (!b.dataset.tab) return;
     switchTab(b.dataset.tab);
   });
+});
+$('#openSiderBtn')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  openSider();
+});
+$('#moreMenuBtn')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  openSider();
+});
+$('#closeSiderBtn')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  closeSider();
+});
+$('#siderMask')?.addEventListener('click', closeSider);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeSider();
 });
 
 $('#batchMakingBtn')?.addEventListener('click', () => batchSetStatus('making'));

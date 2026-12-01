@@ -60,6 +60,10 @@ function buildLabelHtml({ order, qrDataUrl, shopName }) {
     order.discountAmount > 0 && order.originalAmount
       ? `¥${order.amount}（原价¥${order.originalAmount}）`
       : `¥${order.amount}`;
+  const remark = String(order.remark || '').trim();
+  const remarkHtml = remark
+    ? `<div class="remark">备注 ${escapeHtml(remark)}</div>`
+    : '';
 
   return `<!DOCTYPE html>
 <html>
@@ -80,6 +84,7 @@ function buildLabelHtml({ order, qrDataUrl, shopName }) {
   .code { font-size: 14px; font-weight: 800; line-height: 1.1; color: #222; }
   .name { font-size: 12px; color: #333; margin-top: 0.6mm; font-weight: 700; }
   .sub { font-size: 13px; color: #9a3412; font-weight: 800; line-height: 1.25; }
+  .remark { font-size: 11px; color: #9a3412; font-weight: 800; line-height: 1.2; margin-top: 0.4mm; }
   .time { font-size: 7px; color: #999; }
 </style>
 </head>
@@ -92,6 +97,7 @@ function buildLabelHtml({ order, qrDataUrl, shopName }) {
         <div class="code">${escapeHtml(order.pickupCode)}</div>
         <div class="name">${escapeHtml(nameLine)}</div>
         <div class="sub">${escapeHtml(extras)} · ${escapeHtml(priceStr)}</div>
+        ${remarkHtml}
       </div>
       <div class="time">${escapeHtml(pickupStr)} · ${deliveryStr}</div>
     </div>

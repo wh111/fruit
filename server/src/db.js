@@ -194,6 +194,18 @@ function fruitCutMenuProducts(now, img) {
         { id: 's500', name: '500g', price: 21.8, stock: 999 },
       ],
     }),
+    base({
+      id: 'cut-durian',
+      name: '现剥榴莲肉（按斤）',
+      desc: '现剥榴莲肉 · ¥68/斤 · 可选半斤 / 1斤',
+      cover: img('cut-durian.jpg'),
+      category: '新鲜现剥',
+      sort: 50,
+      specs: [
+        { id: 's05', name: '半斤', price: 34, stock: 999 },
+        { id: 's1', name: '1斤', price: 68, stock: 999 },
+      ],
+    }),
     // —— 果切单拼 ——
     base({
       id: 'cut-single-watermelon',
@@ -949,8 +961,8 @@ function migrateProductSpecWeights(db) {
     if (!cur || !Array.isArray(cur.specs) || !cur.specs.length) continue;
 
     if (cur.category === '果切系列' || String(cur.id || '').startsWith('cut-')) {
-      // 甘蔗大份是 500g，不要被果切的 500→400 口径改掉
-      if (cur.id === 'cut-sugarcane') continue;
+      // 甘蔗大份是 500g；榴莲按斤售，都不要被果切的 500→400 口径改掉
+      if (cur.id === 'cut-sugarcane' || cur.id === 'cut-durian') continue;
       for (const s of cur.specs) {
         if (renameSpec(s, ['350g'], ['s350'], 's250', '250g')) changed = true;
         else if (renameSpec(s, ['500g'], ['s500'], 's400', '400g')) changed = true;

@@ -19,7 +19,7 @@ const {
   restoreCouponForOrder,
   hasRecharged,
 } = require('./coupon');
-const { getLoyaltyState, applyLoyaltyAndCoupon } = require('./loyalty');
+const { getLoyaltyState, loyaltyForBulk, applyLoyaltyAndCoupon } = require('./loyalty');
 const { normalizeDelivery, listDeliveryPoints, getDeliveryScopeNote } = require('./delivery');
 const { resolveToppingItems, isFruitBowlOrder } = require('./toppings');
 const { resolveSideMeal, categoryAllowsSideMeal } = require('./sideMeals');
@@ -711,7 +711,7 @@ async function createOrder(input = {}) {
   return order;
 }
 
-/** 自定义金额：仅会员折；不支持优惠券；周五赠果切；满 18 可加工 */
+/** 自定义金额：会员固定 98 折；不支持优惠券；周五赠果切；满 18 可加工 */
 async function createBulkOrder({ userId, openid, amount, remark, couponId }) {
   const yuan = round2(Number(amount));
   if (!Number.isFinite(yuan) || yuan < 0.01) {
@@ -729,7 +729,7 @@ async function createBulkOrder({ userId, openid, amount, remark, couponId }) {
   assertShopOpen(db.settings, now);
   const delivery = normalizeDelivery('shop', db.settings);
   const note = String(remark || '').trim().slice(0, 80);
-  const loyalty = resolveLoyalty(db, { userId, openid, now });
+  const loyalty = loyaltyForBulk(resolveLoyalty(db, { userId, openid, now }));
 
   let priced = applyLoyaltyAndCoupon(yuan, loyalty, null, {
     product: { id: 'bulk' },
@@ -800,7 +800,7 @@ async function createBulkOrder({ userId, openid, amount, remark, couponId }) {
   return order;
 }
 
-/** 自定义金额报价：仅会员折，不列出优惠券 */
+/** 自定义金额报价：会员固定 98 折，不列出优惠券 */
 async function quoteBulkOrder({ userId, amount }) {
   const yuan = round2(Number(amount));
   if (!Number.isFinite(yuan) || yuan < 0.01) {
@@ -808,7 +808,7 @@ async function quoteBulkOrder({ userId, amount }) {
   }
   const db = await load();
   const now = Date.now();
-  const loyalty = resolveLoyalty(db, { userId, openid: null, now });
+  const loyalty = loyaltyForBulk(resolveLoyalty(db, { userId, openid: null, now }));
   const priced = applyLoyaltyAndCoupon(yuan, loyalty, null, {
     product: { id: 'bulk' },
     unitPrice: yuan,

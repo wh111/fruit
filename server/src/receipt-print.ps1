@@ -103,6 +103,11 @@ if ($ticket.toppingLine) {
   Add-Text $buf ([string]$ticket.toppingLine)
   Add-Bytes $buf @(0x0A)
 }
+if ($ticket.remarkLine) {
+  Add-Bytes $buf @(0x0A, 0x1D, 0x21, 0x11)
+  Add-Text $buf ([string]$ticket.remarkLine)
+  Add-Bytes $buf @(0x0A)
+}
 Add-Bytes $buf @(0x1D, 0x21, 0x00, 0x0A)
 if ($ticket.time) {
   Add-Text $buf ([string]$ticket.time)

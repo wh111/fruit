@@ -56,16 +56,23 @@ function extrasSummary(order) {
   return (order.extras || []).map((e) => e.name).join('+') || '无';
 }
 
+function remarkLine(order) {
+  const remark = String(order.remark || '').trim();
+  return remark ? `备注：${remark}` : '';
+}
+
 function buildCloudTicket(order, shopName = '四季果先') {
   const time = new Date(order.paidAt || order.createdAt);
   const ts = `${time.getMonth() + 1}-${time.getDate()} ${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`;
   const goods = itemLines(order);
+  const remark = remarkLine(order);
   return [
     `<CB>${shopName}</CB>`,
     `<CB>取餐码 ${order.pickupCode}</CB>`,
     `--------------------------------`,
     ...goods.map((g) => `商品：${g}`),
     `加料：${extrasSummary(order)}`,
+    ...(remark ? [`<B>${remark}</B>`] : []),
     amountLine(order),
     pickupLine(order),
     `下单：${ts}`,
@@ -81,12 +88,14 @@ function buildYlyContent(order, shopName = '四季果先') {
   const time = new Date(order.paidAt || order.createdAt);
   const ts = `${time.getMonth() + 1}-${time.getDate()} ${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`;
   const goods = itemLines(order);
+  const remark = remarkLine(order);
   return [
     `@@2 ${shopName}`,
     `@@2 取餐码 ${order.pickupCode}`,
     `----------------`,
     ...goods.map((g) => `商品：${g}`),
     `加料：${extrasSummary(order)}`,
+    ...(remark ? [remark] : []),
     amountLine(order),
     pickupLine(order),
     `下单：${ts}`,

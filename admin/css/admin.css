@@ -199,11 +199,37 @@ body {
   flex-direction: column;
   gap: 16px;
 }
-.brand { display: flex; gap: 10px; align-items: center; padding: 4px 6px 16px; }
+.brand { display: flex; gap: 10px; align-items: center; padding: 4px 6px 16px; position: relative; }
 .brand img { width: 48px; height: 48px; object-fit: contain; background: #fff; border-radius: 12px; }
 .brand strong { display: block; font-size: 16px; }
 .brand span { font-size: 10px; letter-spacing: 1px; opacity: 0.7; }
-.sider nav { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.sider-close {
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sider-mask {
+  display: none;
+}
+.topbar-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.menu-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-weight: 700;
+}
+.sider nav { display: flex; flex-direction: column; gap: 6px; flex: 1; overflow: auto; }
 .nav {
   text-align: left;
   background: transparent;
@@ -400,6 +426,18 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
   font-weight: 700;
   color: #c2410c;
 }
+.order-remark {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  color: #9a3412;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+  word-break: break-word;
+}
 .order-card .order-contact {
   margin-top: 4px;
   font-size: 13px;
@@ -587,7 +625,42 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
   }
 
   .sider {
-    display: none;
+    display: flex;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 120;
+    width: min(82vw, 300px);
+    max-width: 300px;
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-105%);
+    transition: transform 0.22s ease;
+    box-shadow: 8px 0 28px rgba(0, 0, 0, 0.28);
+  }
+  .main-view.sider-open .sider {
+    transform: translateX(0);
+  }
+  .sider-mask {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 110;
+    background: rgba(18, 22, 16, 0.48);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .main-view.sider-open .sider-mask {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .sider-mask[hidden] {
+    display: none !important;
+  }
+  .main-view.sider-open .sider-mask[hidden] {
+    display: block !important;
   }
 
   .bottom-nav {

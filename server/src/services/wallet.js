@@ -267,6 +267,184 @@ function hydrateBalances(db) {
   }
 }
 
+/**
+ * 后台：有过充值的会员概览（一人一行）
+ * @param {{ q?: string }} [opts]
+ */
+function listRechargeMembers(db, opts = {}) {
+  ensureWallet(db);
+  const q = String(opts.q || '')
+    .trim()
+    .toLowerCase();
+  const usersById = new Map((db.users || []).map((u) => [u.id, u]));
+  const byUser = new Map();
+
+  function ensure(userId) {
+    if (!userId) return null;
+    if (!byUser.has(userId)) {
+      const u = usersById.get(userId) || {};
+      byUser.set(userId, {
+        userId,
+        nickName: u.nickName || u.nickname || '',
+        phone: u.phone || '',
+        balance: getBalance(db, userId),
+        rechargeCount: 0,
+        payTotal: 0,
+        bonusTotal: 0,
+        creditTotal: 0,
+        spendCount: 0,
+        spendTotal: 0,
+        lastRechargeAt: null,
+        lastSpendAt: null,
+      });
+    }
+    return byUser.get(userId);
+  }
+
+  for (const r of db.recharges || []) {
+    if (r.status !== 'paid') continue;
+    const row = ensure(r.userId);
+    if (!row) continue;
+    const pay = round2(r.payAmount);
+    const bonus = round2(r.bonus || 0);
+    const credit = round2(
+      r.creditAmount != null ? r.creditAmount : Number(r.payAmount || 0) + Number(r.bonus || 0)
+    );
+    row.rechargeCount += 1;
+    row.payTotal = round2(row.payTotal + pay);
+    row.bonusTotal = round2(row.bonusTotal + bonus);
+    row.creditTotal = round2(row.creditTotal + credit);
+    const at = r.paidAt || r.createdAt || 0;
+    if (!row.lastRechargeAt || at > row.lastRechargeAt) row.lastRechargeAt = at;
+  }
+
+  for (const led of db.walletLedger || []) {
+    if (led.type === 'admin_adjust' && Number(led.amount) > 0) {
+      const row = ensure(led.userId);
+      if (!row) continue;
+      const amt = round2(led.amount);
+      row.rechargeCount += 1;
+      row.payTotal = round2(row.payTotal + amt);
+      row.creditTotal = round2(row.creditTotal + amt);
+      const at = led.createdAt || 0;
+      if (!row.lastRechargeAt || at > row.lastRechargeAt) row.lastRechargeAt = at;
+    }
+    if (led.type === 'order_pay' && Number(led.amount) < 0) {
+      const row = byUser.get(led.userId);
+      if (!row) continue; // 只展示有充值的会员
+      const amt = round2(Math.abs(Number(led.amount) || 0));
+      row.spendCount += 1;
+      row.spendTotal = round2(row.spendTotal + amt);
+      const at = led.createdAt || 0;
+      if (!row.lastSpendAt || at > row.lastSpendAt) row.lastSpendAt = at;
+    }
+  }
+
+  let list = [...byUser.values()];
+  if (q) {
+    list = list.filter((r) => `${r.phone} ${r.nickName}`.toLowerCase().includes(q));
+  }
+  list.sort((a, b) => (b.lastRechargeAt || 0) - (a.lastRechargeAt || 0));
+
+  const summary = {
+    memberCount: list.length,
+    payTotal: round2(list.reduce((s, r) => s + r.payTotal, 0)),
+    creditTotal: round2(list.reduce((s, r) => s + r.creditTotal, 0)),
+    bonusTotal: round2(list.reduce((s, r) => s + r.bonusTotal, 0)),
+    spendTotal: round2(list.reduce((s, r) => s + r.spendTotal, 0)),
+    spendCount: list.reduce((s, r) => s + r.spendCount, 0),
+    rechargeCount: list.reduce((s, r) => s + r.rechargeCount, 0),
+  };
+
+  return { list, summary };
+}
+
+/**
+ * 某会员的充值明细 + 余额消费明细
+ */
+function getMemberWalletDetail(db, userId) {
+  ensureWallet(db);
+  if (!userId) throw Object.assign(new Error('缺少会员'), { status: 400 });
+  const u = (db.users || []).find((x) => x.id === userId);
+  if (!u) throw Object.assign(new Error('会员不存在'), { status: 404 });
+  const ordersById = new Map((db.orders || []).map((o) => [o.id, o]));
+
+  const recharges = (db.recharges || [])
+    .filter((r) => r.userId === userId && r.status === 'paid')
+    .map((r) => ({
+      id: r.id,
+      source: 'recharge',
+      title: r.title || '',
+      orderNo: r.orderNo || '',
+      payAmount: round2(r.payAmount),
+      bonus: round2(r.bonus || 0),
+      creditAmount: round2(
+        r.creditAmount != null ? r.creditAmount : Number(r.payAmount || 0) + Number(r.bonus || 0)
+      ),
+      payMode: r.payMode || '',
+      paidAt: r.paidAt || r.createdAt || null,
+    }));
+
+  for (const led of db.walletLedger || []) {
+    if (led.userId !== userId || led.type !== 'admin_adjust') continue;
+    const amt = round2(led.amount);
+    if (!(amt > 0)) continue;
+    recharges.push({
+      id: led.id,
+      source: 'admin_adjust',
+      title: led.note || '店主指定充值',
+      orderNo: '',
+      payAmount: amt,
+      bonus: 0,
+      creditAmount: amt,
+      payMode: 'admin',
+      paidAt: led.createdAt || null,
+    });
+  }
+  recharges.sort((a, b) => (b.paidAt || 0) - (a.paidAt || 0));
+
+  const spends = (db.walletLedger || [])
+    .filter((r) => r.userId === userId && r.type === 'order_pay' && Number(r.amount) < 0)
+    .map((r) => {
+      const order = r.orderId ? ordersById.get(r.orderId) : null;
+      return {
+        id: r.id,
+        orderId: r.orderId || null,
+        orderNo: order?.orderNo || '',
+        pickupCode: order?.pickupCode || '',
+        title: r.note || (order?.pickupCode ? `余额消费 · ${order.pickupCode}` : '余额消费'),
+        spendAmount: round2(Math.abs(Number(r.amount) || 0)),
+        balanceAfter: r.balanceAfter != null ? round2(r.balanceAfter) : null,
+        paidAt: r.createdAt || null,
+      };
+    })
+    .sort((a, b) => (b.paidAt || 0) - (a.paidAt || 0));
+
+  return {
+    user: {
+      userId,
+      nickName: u.nickName || u.nickname || '',
+      phone: u.phone || '',
+      balance: getBalance(db, userId),
+    },
+    recharges,
+    spends,
+    summary: {
+      rechargeCount: recharges.length,
+      payTotal: round2(recharges.reduce((s, r) => s + Number(r.payAmount || 0), 0)),
+      bonusTotal: round2(recharges.reduce((s, r) => s + Number(r.bonus || 0), 0)),
+      creditTotal: round2(recharges.reduce((s, r) => s + Number(r.creditAmount || 0), 0)),
+      spendCount: spends.length,
+      spendTotal: round2(spends.reduce((s, r) => s + Number(r.spendAmount || 0), 0)),
+    },
+  };
+}
+
+/** @deprecated 兼容旧调用名 */
+function listRecharges(db, opts = {}) {
+  return listRechargeMembers(db, opts);
+}
+
 module.exports = {
   defaultWalletConfig,
   ensureWallet,
@@ -282,4 +460,7 @@ module.exports = {
   transferWalletOnMerge,
   hydrateBalances,
   findTier,
+  listRecharges,
+  listRechargeMembers,
+  getMemberWalletDetail,
 };

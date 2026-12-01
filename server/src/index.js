@@ -631,6 +631,23 @@ async function handleApi(req, res, pathname) {
     }
   }
 
+  if (pathname === '/api/admin/recharges' && method === 'GET') {
+    if (!requireAdmin(req, res)) return;
+    const db = await load();
+    const { listRechargeMembers, getMemberWalletDetail } = require('./services/wallet');
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const q = url.searchParams;
+    const userId = q.get('userId') || '';
+    if (userId) {
+      try {
+        return send(res, 200, getMemberWalletDetail(db, userId));
+      } catch (e) {
+        return send(res, e.status || 400, { error: e.message || '查询失败' });
+      }
+    }
+    return send(res, 200, listRechargeMembers(db, { q: q.get('q') || '' }));
+  }
+
   if (pathname === '/api/loyalty/mine' && method === 'GET') {
     const user = auth(req);
     if (!user?.userId) return send(res, 401, { error: '请先登录' });

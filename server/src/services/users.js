@@ -60,6 +60,11 @@ function couponSummaryForUser(db, userId) {
   return { total: coupons.length, unused, used };
 }
 
+function hasBoundPhone(user) {
+  const phone = normalizePhone(user && user.phone);
+  return /^1\d{10}$/.test(phone);
+}
+
 function listUsersWithActivity(
   db,
   {
@@ -71,7 +76,8 @@ function listUsersWithActivity(
     pageSize,
   } = {}
 ) {
-  const users = Array.isArray(db.users) ? db.users : [];
+  // 未绑定手机号的访客不计入用户统计 / 列表
+  const users = (Array.isArray(db.users) ? db.users : []).filter(hasBoundPhone);
   const keyword = String(q || '').trim().toLowerCase();
   const list = users.map((u) => {
     const stats = orderStatsForUser(db, u.id);
@@ -280,6 +286,7 @@ module.exports = {
   listUsersWithActivity,
   classifyUser,
   orderStatsForUser,
+  hasBoundPhone,
   getUserAdminDetail,
   updateUserAdmin,
   adjustUserBalance,

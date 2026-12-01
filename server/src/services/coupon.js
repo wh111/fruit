@@ -264,7 +264,7 @@ function promoThresholdBaseAmount(
   { originalAmount, products = null, product = null, productLineAmounts = null, db = null, orderKind = null } = {}
 ) {
   const original = round2(originalAmount);
-  if (!coupon || !isPromoPopupPack(coupon.pack) || !(Number(coupon.threshold) > 0)) {
+  if (!coupon || !isPromoPopupPack(coupon.pack)) {
     return original;
   }
   if (orderKind === 'bulk' || (product && product.id === 'bulk')) {
@@ -345,7 +345,7 @@ function ensureFruitRetailOff(db) {
     db.settings.fruitRetailOff = {
       enabled: false,
       amount: 3,
-      threshold: 0,
+      threshold: PROMO_LATE_THRESHOLD,
       title: FRUIT_PROMO_TITLE,
       validDays: PROMO_COUPON_VALID_DAYS,
       fulfillment: 'any',
@@ -370,11 +370,14 @@ function ensureFruitRetailOff(db) {
     if (Number(cur.validDays) === VALID_DAYS && !cur._promoDailyMigrated) {
       validDays = PROMO_COUPON_VALID_DAYS;
     }
+    // 配置里 threshold=0 视为旧无门槛，统一迁到满 9.9（另购其他商品）
+    let threshold = round2(Number(cur.threshold) || 0);
+    if (!(threshold > 0)) threshold = PROMO_LATE_THRESHOLD;
     db.settings.fruitRetailOff = {
       enabled: !!cur.enabled,
       amount: amount > 0 ? amount : 3,
       title,
-      threshold: round2(Number(cur.threshold) || 0),
+      threshold,
       validDays,
       fulfillment: cur.fulfillment === 'reserve' ? 'reserve' : 'any',
       matchCategory: String(cur.matchCategory || '水果零售').trim() || '水果零售',
@@ -397,8 +400,35 @@ function ensureFruitRetailOff(db) {
         }
       }
     }
+    migrateLegacyPromoZeroThresholdCoupons(db);
   }
   return db.settings.fruitRetailOff;
+}
+
+/** 旧版无门槛活动券 → 满 9.9（另购其他商品）；会员无门槛券保留 0 */
+function migrateLegacyPromoZeroThresholdCoupons(db) {
+  if (!Array.isArray(db.coupons)) return;
+  for (const c of db.coupons) {
+    if (!c || !isPromoPopupPack(c.pack) || c.status !== 'unused') continue;
+    if (Number(c.threshold) > 0) continue;
+    // 明确标记为会员免费/无门槛且仍有效的，留给 VIP 判定；其余旧 flat 无门槛一律改满 9.9
+    const title = String(c.title || '');
+    const isVipFreeTitle = /会员免费|无门槛/.test(title) && /fruit_retail_off3_free|cane_promo_free/.test(String(c.templateId || ''));
+    if (isVipFreeTitle && c.vip) continue;
+    c.threshold = PROMO_LATE_THRESHOLD;
+    c.type = 'threshold';
+    if (c.pack === FRUIT_RETAIL_OFF_PACK) {
+      c.templateId = 'fruit_retail_off3_t99';
+      if (isLegacyFruitTitle(title) || /立减3元$/.test(title) || /会员免费|无门槛/.test(title)) {
+        c.title = `${FRUIT_PROMO_TITLE}·满¥${PROMO_LATE_THRESHOLD}`;
+      }
+    } else if (c.pack === CANE_PROMO_PACK) {
+      c.templateId = 'cane_promo_t99';
+      if (isLegacyCaneTitle(title) || /会员免费|无门槛/.test(title)) {
+        c.title = `${CANE_PROMO_TITLE}·满¥${PROMO_LATE_THRESHOLD}`;
+      }
+    }
+  }
 }
 
 function getFruitRetailOffPublic(db) {
@@ -480,12 +510,14 @@ function ensureCanePromo(db) {
       validDays = PROMO_COUPON_VALID_DAYS;
     }
     const rawTitle = String(cur.title || '').trim();
+    let threshold = round2(
+      cur.threshold != null && cur.threshold !== '' ? Number(cur.threshold) : CANE_OFF_THRESHOLD
+    );
+    if (!(threshold > 0)) threshold = CANE_OFF_THRESHOLD;
     db.settings.canePromo = {
       enabled: !!cur.enabled,
       amount: amount > 0 ? amount : CANE_OFF_AMOUNT,
-      threshold: round2(
-        cur.threshold != null && cur.threshold !== '' ? Number(cur.threshold) : CANE_OFF_THRESHOLD
-      ),
+      threshold,
       title: isLegacyCaneTitle(rawTitle) ? CANE_PROMO_TITLE : rawTitle,
       validDays,
       fulfillment: cur.fulfillment === 'reserve' ? 'reserve' : 'any',
@@ -495,6 +527,7 @@ function ensureCanePromo(db) {
       endDate: String(cur.endDate || '').trim().slice(0, 10),
       _promoDailyMigrated: true,
     };
+    migrateLegacyPromoZeroThresholdCoupons(db);
   }
   return db.settings.canePromo;
 }
@@ -766,6 +799,11 @@ function hasRecharged(db, userId) {
 
 function ensureCoupons(db) {
   if (!Array.isArray(db.coupons)) db.coupons = [];
+  // 顺带把旧无门槛活动券迁到满 9.9（ensure* 也会调，这里兜底）
+  if (!db._promoThresholdMigrated) {
+    migrateLegacyPromoZeroThresholdCoupons(db);
+    db._promoThresholdMigrated = true;
+  }
   return db.coupons;
 }
 
@@ -809,12 +847,12 @@ function campaignInfo(now = Date.now()) {
       '每单限用 1 张券，不可叠加多张券',
     ],
     packs: templates.map((t) => ({
-      title: t.title,
-      count: t.count,
-      threshold: t.threshold,
-      amount: t.amount,
-      fulfillment: t.fulfillment,
-    })),
+        title: t.title,
+        count: t.count,
+        threshold: t.threshold,
+        amount: t.amount,
+        fulfillment: t.fulfillment,
+      })),
   };
 }
 
@@ -1528,13 +1566,16 @@ function canUseCoupon(
       return { ok: false, reason: `仅限${catLabel}商品使用` };
     }
   }
-  if (coupon.threshold > 0) {
-    // 充值满 100 会员：活动券用券无门槛
-    const vipSkip =
-      isPromoPopupPack(coupon.pack) && db && userId && isPromoVip(db, userId);
-    if (!vipSkip) {
-      // 甘蔗/免洗活动券：满额只看「其他商品」消费，不含本券优惠商品本身
-      const orderGate = isPromoPopupPack(coupon.pack)
+  // 活动券（免洗/甘蔗）：非会员一律至少满 PROMO_LATE_THRESHOLD，
+  // 且只算「其他商品」——避免旧版 threshold=0 无门槛券被单独下单核销
+  {
+    const isPromo = isPromoPopupPack(coupon.pack);
+    const vipSkip = isPromo && db && userId && isPromoVip(db, userId);
+    const need = isPromo
+      ? Math.max(round2(Number(coupon.threshold) || 0), PROMO_LATE_THRESHOLD)
+      : round2(Number(coupon.threshold) || 0);
+    if (need > 0 && !vipSkip) {
+      const orderGate = isPromo
         ? promoThresholdBaseAmount(coupon, {
             originalAmount: original,
             products,
@@ -1545,16 +1586,16 @@ function canUseCoupon(
           })
         : original;
       const todayPaid = db && userId
-        ? isPromoPopupPack(coupon.pack)
+        ? isPromo
           ? userTodayPromoOtherPaid(db, userId, coupon, now)
           : userTodayPaidAmount(db, userId, now)
         : 0;
-      const metByOrder = orderGate + 1e-9 >= coupon.threshold;
-      const metByToday = todayPaid + 1e-9 >= coupon.threshold;
+      const metByOrder = orderGate + 1e-9 >= need;
+      const metByToday = todayPaid + 1e-9 >= need;
       if (!metByOrder && !metByToday) {
-        const tip = isPromoPopupPack(coupon.pack)
-          ? `需另购其他商品满¥${coupon.threshold}（不含本活动商品；本单或当日已付；充值满¥${PROMO_VIP_RECHARGE_MIN}会员无门槛）`
-          : `满¥${coupon.threshold}可用（本单或当日已付；充值满¥${PROMO_VIP_RECHARGE_MIN}会员无门槛）`;
+        const tip = isPromo
+          ? `需另购其他商品满¥${need}（不含本活动商品；本单或当日已付；充值满¥${PROMO_VIP_RECHARGE_MIN}会员无门槛）`
+          : `满¥${need}可用（本单或当日已付；充值满¥${PROMO_VIP_RECHARGE_MIN}会员无门槛）`;
         return { ok: false, reason: tip };
       }
     }

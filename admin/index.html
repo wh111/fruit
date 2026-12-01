@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#1f2a1f" />
   <title>四季果先 · 门店管理</title>
-  <link rel="stylesheet" href="/admin/css/admin.css?v=20261201menu" />
+  <link rel="stylesheet" href="/admin/css/admin.css?v=20261201menu2" />
 </head>
 <body>
   <div id="app">
@@ -28,7 +28,6 @@
 
     <!-- 主界面 -->
     <section id="mainView" class="main-view hidden">
-      <div id="siderMask" class="sider-mask" hidden aria-hidden="true"></div>
       <aside class="sider" id="sider">
         <div class="brand">
           <img src="/assets/logo.png" alt="" />
@@ -36,7 +35,6 @@
             <strong>四季果先</strong>
             <span>SEASONAL FRUIT</span>
           </div>
-          <button type="button" id="closeSiderBtn" class="sider-close mobile-only" aria-label="关闭菜单">×</button>
         </div>
         <nav class="side-nav">
           <button type="button" data-tab="dashboard" class="nav active">今日概览</button>
@@ -63,7 +61,7 @@
       <main class="content">
         <header class="topbar">
           <div class="topbar-title-row">
-            <button type="button" id="openSiderBtn" class="btn menu-btn mobile-only" aria-label="全部菜单">菜单</button>
+            <button type="button" id="openSiderBtn" class="btn menu-btn mobile-only" aria-label="全部菜单">全部</button>
             <h2 id="pageTitle">今日概览</h2>
           </div>
           <div class="top-actions">
@@ -770,8 +768,37 @@
         <button type="button" data-tab="verify" class="nav"><span class="ico">查</span><span>查单</span></button>
         <button type="button" data-tab="products" class="nav"><span class="ico">品</span><span>商品</span></button>
         <button type="button" data-tab="weekly" class="nav"><span class="ico">周</span><span>活动</span></button>
-        <button type="button" id="moreMenuBtn" class="nav" aria-label="全部菜单"><span class="ico">···</span><span>更多</span></button>
+        <button type="button" id="moreMenuBtn" class="nav" aria-label="全部菜单"><span class="ico">全</span><span>全部</span></button>
       </nav>
+
+      <div id="mobileMenu" class="mobile-menu" hidden aria-hidden="true">
+        <button type="button" class="mobile-menu-mask" id="mobileMenuMask" aria-label="关闭菜单"></button>
+        <div class="mobile-menu-sheet" role="dialog" aria-modal="true" aria-label="全部功能">
+          <div class="mobile-menu-head">
+            <strong>全部功能</strong>
+            <button type="button" class="btn sm" id="closeMobileMenuBtn">关闭</button>
+          </div>
+          <div class="mobile-menu-grid" id="mobileMenuGrid">
+            <button type="button" data-tab="dashboard" class="mobile-menu-item">今日概览</button>
+            <button type="button" data-tab="orders" class="mobile-menu-item">订单 / 打印</button>
+            <button type="button" data-tab="products" class="mobile-menu-item">商品规格</button>
+            <button type="button" data-tab="toppings" class="mobile-menu-item">小料</button>
+            <button type="button" data-tab="sidemeal" class="mobile-menu-item">小食设置</button>
+            <button type="button" data-tab="delivery" class="mobile-menu-item">配送费</button>
+            <button type="button" data-tab="reserve" class="mobile-menu-item">预定分类</button>
+            <button type="button" data-tab="users" class="mobile-menu-item">会员</button>
+            <button type="button" data-tab="coupons" class="mobile-menu-item">发券</button>
+            <button type="button" data-tab="weekly" class="mobile-menu-item">本周活动</button>
+            <button type="button" data-tab="lottery" class="mobile-menu-item">开业抽奖</button>
+            <button type="button" data-tab="wallet" class="mobile-menu-item">储值</button>
+            <button type="button" data-tab="recharges" class="mobile-menu-item">充值记录</button>
+            <button type="button" data-tab="reports" class="mobile-menu-item">报表</button>
+            <button type="button" data-tab="purchases" class="mobile-menu-item">进货</button>
+            <button type="button" data-tab="verify" class="mobile-menu-item">查单</button>
+            <button type="button" data-tab="hardware" class="mobile-menu-item">打印 / 标签</button>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
 
@@ -850,7 +877,7 @@
 
   <script src="/admin/js/dtpweb.umd.js"></script>
   <script src="/admin/js/detong-print.js?v=20261114mix2"></script>
-  <script src="/admin/js/admin.js?v=20261201menu"></script>
+  <script src="/admin/js/admin.js?v=20261201menu2"></script>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       if (window.DetongPrint) DetongPrint.init();

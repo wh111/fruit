@@ -36,30 +36,34 @@ function showMain(show) {
 
 const MOBILE_PRIMARY_TABS = new Set(['dashboard', 'orders', 'verify', 'products', 'weekly']);
 
-function setSiderOpen(open) {
-  const main = $('#mainView');
-  const mask = $('#siderMask');
-  if (!main) return;
-  main.classList.toggle('sider-open', !!open);
-  if (mask) {
-    if (open) mask.removeAttribute('hidden');
-    else mask.setAttribute('hidden', '');
-    mask.setAttribute('aria-hidden', open ? 'false' : 'true');
+function setMobileMenuOpen(open) {
+  const menu = $('#mobileMenu');
+  if (!menu) return;
+  if (open) {
+    menu.removeAttribute('hidden');
+    menu.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+  } else {
+    menu.setAttribute('hidden', '');
+    menu.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
   }
-  document.body.style.overflow = open ? 'hidden' : '';
+  $$('#mobileMenuGrid .mobile-menu-item').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === state.tab);
+  });
 }
 
-function closeSider() {
-  setSiderOpen(false);
+function closeMobileMenu() {
+  setMobileMenuOpen(false);
 }
 
-function openSider() {
-  setSiderOpen(true);
+function openMobileMenu() {
+  setMobileMenuOpen(true);
 }
 
 function switchTab(tab) {
   state.tab = tab;
-  $$('.side-nav .nav, .bottom-nav .nav').forEach((b) => {
+  $$('.side-nav .nav, .bottom-nav .nav, #mobileMenuGrid .mobile-menu-item').forEach((b) => {
     if (!b.dataset.tab) return;
     b.classList.toggle('active', b.dataset.tab === tab);
   });
@@ -88,7 +92,7 @@ function switchTab(tab) {
     hardware: '打印 / 标签',
   };
   $('#pageTitle').textContent = titles[tab] || '';
-  closeSider();
+  closeMobileMenu();
   window.scrollTo(0, 0);
   refresh();
 }
@@ -3158,7 +3162,7 @@ $('#uploadCoverBtn')?.addEventListener('click', (e) => {
 });
 $('#p_cover_file')?.addEventListener('change', onCoverFilePicked);
 $('#p_cover')?.addEventListener('input', () => setCoverPreview($('#p_cover').value));
-$$('.side-nav [data-tab], .bottom-nav [data-tab], #openHardwareBtn').forEach((b) => {
+$$('.side-nav [data-tab], .bottom-nav [data-tab], #mobileMenuGrid [data-tab], #openHardwareBtn').forEach((b) => {
   b.addEventListener('click', (e) => {
     e.preventDefault();
     if (!b.dataset.tab) return;
@@ -3167,19 +3171,19 @@ $$('.side-nav [data-tab], .bottom-nav [data-tab], #openHardwareBtn').forEach((b)
 });
 $('#openSiderBtn')?.addEventListener('click', (e) => {
   e.preventDefault();
-  openSider();
+  openMobileMenu();
 });
 $('#moreMenuBtn')?.addEventListener('click', (e) => {
   e.preventDefault();
-  openSider();
+  openMobileMenu();
 });
-$('#closeSiderBtn')?.addEventListener('click', (e) => {
+$('#closeMobileMenuBtn')?.addEventListener('click', (e) => {
   e.preventDefault();
-  closeSider();
+  closeMobileMenu();
 });
-$('#siderMask')?.addEventListener('click', closeSider);
+$('#mobileMenuMask')?.addEventListener('click', closeMobileMenu);
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeSider();
+  if (e.key === 'Escape') closeMobileMenu();
 });
 
 $('#batchMakingBtn')?.addEventListener('click', () => batchSetStatus('making'));

@@ -2277,6 +2277,19 @@ function showRechargeDetail() {
   $('#rechargeDetailView')?.classList.remove('hidden');
 }
 
+function rechargeChannelLabel(r) {
+  if (r.source === 'admin_adjust' || r.payMode === 'admin') return '店主指定';
+  if (r.payMode === 'wechat') return '微信';
+  return r.payMode || '-';
+}
+
+function rechargeMemberWhoHtml(r) {
+  if (r.phone) {
+    return `${r.nickName ? `${escapeHtml(r.nickName)} · ` : ''}<a class="phone-link" href="tel:${escapeAttr(r.phone)}">${escapeHtml(r.phone)}</a>`;
+  }
+  return escapeHtml(r.nickName || r.userId || '-');
+}
+
 async function loadRecharges() {
   showRechargeList();
   const q = ($('#rechargeSearch')?.value || '').trim();
@@ -2305,9 +2318,7 @@ async function loadRecharges() {
   }
   const rows = list
     .map((r) => {
-      const who = r.phone
-        ? `${r.nickName ? `${escapeHtml(r.nickName)} · ` : ''}<a class="phone-link" href="tel:${escapeAttr(r.phone)}">${escapeHtml(r.phone)}</a>`
-        : escapeHtml(r.nickName || r.userId || '-');
+      const who = rechargeMemberWhoHtml(r);
       return `<tr>
         <td>${who}</td>
         <td>¥${Number(r.balance || 0).toFixed(2)}</td>
@@ -2321,13 +2332,31 @@ async function loadRecharges() {
       </tr>`;
     })
     .join('');
+  const cards = list
+    .map((r) => {
+      const who = rechargeMemberWhoHtml(r);
+      return `<div class="list-card recharge-card">
+        <div class="row-top">
+          <div class="code">¥${Number(r.balance || 0).toFixed(2)}</div>
+          <span class="tag paid">余额</span>
+        </div>
+        <div class="order-title">${who}</div>
+        <div class="meta">充值 ${r.rechargeCount || 0} 笔 · 实付 ¥${Number(r.payTotal || 0).toFixed(2)} · 到账 ¥${Number(r.creditTotal || 0).toFixed(2)}</div>
+        <div class="meta">消费 ${r.spendCount || 0} 笔 · ¥${Number(r.spendTotal || 0).toFixed(2)} · 最近 ${fmtTime(r.lastRechargeAt)}</div>
+        <div class="actions">
+          <button type="button" class="btn sm primary recharge-detail-btn" data-id="${escapeAttr(r.userId)}">查看明细</button>
+        </div>
+      </div>`;
+    })
+    .join('');
   $('#rechargeTable').innerHTML = `
     <table class="table">
       <thead><tr>
         <th>会员</th><th>当前余额</th><th>充值笔数</th><th>实付合计</th><th>到账合计</th><th>消费笔数</th><th>消费合计</th><th>最近充值</th><th></th>
       </tr></thead>
       <tbody>${rows || '<tr><td colspan="9" class="muted">暂无充值会员</td></tr>'}</tbody>
-    </table>`;
+    </table>
+    <div class="mobile-cards">${cards || '<p class="muted">暂无充值会员</p>'}</div>`;
 }
 
 async function openRechargeMemberDetail(userId) {
@@ -2352,9 +2381,10 @@ async function openRechargeMemberDetail(userId) {
       <div class="stat"><div class="label">消费笔数</div><div class="value">${S.spendCount || 0}</div></div>
       <div class="stat"><div class="label">消费合计</div><div class="value">¥${Number(S.spendTotal || 0).toFixed(0)}</div></div>`;
   }
-  const creditRows = (data.recharges || [])
+  const credits = data.recharges || [];
+  const creditRows = credits
     .map((r) => {
-      const ch = r.source === 'admin_adjust' || r.payMode === 'admin' ? '店主指定' : r.payMode === 'wechat' ? '微信' : r.payMode || '-';
+      const ch = rechargeChannelLabel(r);
       return `<tr>
         <td>${fmtTime(r.paidAt)}</td>
         <td>${escapeHtml(r.title || '-')}</td>
@@ -2366,12 +2396,28 @@ async function openRechargeMemberDetail(userId) {
       </tr>`;
     })
     .join('');
+  const creditCards = credits
+    .map((r) => {
+      const ch = rechargeChannelLabel(r);
+      return `<div class="list-card recharge-card">
+        <div class="row-top">
+          <div class="code" style="color:#1e7e34">+¥${Number(r.creditAmount || 0).toFixed(2)}</div>
+          <span class="tag paid">${escapeHtml(ch)}</span>
+        </div>
+        <div class="order-title">${escapeHtml(r.title || '充值')}</div>
+        <div class="meta">实付 ¥${Number(r.payAmount || 0).toFixed(2)} · 赠金 ¥${Number(r.bonus || 0).toFixed(2)}</div>
+        <div class="meta">${fmtTime(r.paidAt)}${r.orderNo ? ` · ${escapeHtml(r.orderNo)}` : ''}</div>
+      </div>`;
+    })
+    .join('');
   $('#rechargeDetailCredits').innerHTML = `
     <table class="table">
       <thead><tr><th>时间</th><th>档位/说明</th><th>实付</th><th>赠金</th><th>到账</th><th>渠道</th><th>单号</th></tr></thead>
       <tbody>${creditRows || '<tr><td colspan="7" class="muted">无充值记录</td></tr>'}</tbody>
-    </table>`;
-  const spendRows = (data.spends || [])
+    </table>
+    <div class="mobile-cards">${creditCards || '<p class="muted">无充值记录</p>'}</div>`;
+  const spends = data.spends || [];
+  const spendRows = spends
     .map(
       (r) => `<tr>
         <td>${fmtTime(r.paidAt)}</td>
@@ -2383,11 +2429,25 @@ async function openRechargeMemberDetail(userId) {
       </tr>`
     )
     .join('');
+  const spendCards = spends
+    .map(
+      (r) => `<div class="list-card recharge-card">
+        <div class="row-top">
+          <div class="code" style="color:#c0392b">-¥${Number(r.spendAmount || 0).toFixed(2)}</div>
+          <span class="tag making">${escapeHtml(r.pickupCode || '消费')}</span>
+        </div>
+        <div class="order-title">${escapeHtml(r.title || '余额消费')}</div>
+        <div class="meta">扣后余额 ${r.balanceAfter != null ? `¥${Number(r.balanceAfter).toFixed(2)}` : '-'}</div>
+        <div class="meta">${fmtTime(r.paidAt)}${r.orderNo ? ` · ${escapeHtml(r.orderNo)}` : ''}</div>
+      </div>`
+    )
+    .join('');
   $('#rechargeDetailSpends').innerHTML = `
     <table class="table">
       <thead><tr><th>时间</th><th>说明</th><th>消费</th><th>扣后余额</th><th>取餐号</th><th>订单号</th></tr></thead>
       <tbody>${spendRows || '<tr><td colspan="6" class="muted">暂无余额消费</td></tr>'}</tbody>
-    </table>`;
+    </table>
+    <div class="mobile-cards">${spendCards || '<p class="muted">暂无余额消费</p>'}</div>`;
 }
 
 function renderWalletTiers() {

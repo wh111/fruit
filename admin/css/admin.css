@@ -321,6 +321,7 @@ a.nav.link {
 }
 .toolbar { margin-bottom: 12px; display: flex; gap: 10px; }
 .table-wrap { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); overflow: auto; padding: 12px; }
+.table-wrap > .mobile-cards { display: none; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { padding: 12px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
 th { background: #faf8f3; color: var(--muted); font-weight: 600; }
@@ -823,6 +824,11 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
     overflow: visible;
   }
   .table-wrap > table { display: none; }
+  .table-wrap > .mobile-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
   .retail-label-wrap {
     background: var(--card, #fff);
     box-shadow: var(--shadow);
@@ -830,6 +836,14 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
     padding: 8px;
   }
   .retail-label-wrap > table { display: table; }
+  .recharge-card .actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .recharge-card .actions .btn {
+    width: 100%;
+    min-height: 44px;
+  }
 
   .list-card .actions {
     display: grid;
